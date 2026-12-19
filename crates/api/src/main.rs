@@ -3,7 +3,7 @@ mod routes;
 mod state;
 
 use anyhow::{Context, Result};
-use axum::http::{header::{AUTHORIZATION, CONTENT_TYPE}, HeaderValue, Method};
+use axum::http::{header::CONTENT_TYPE, HeaderValue, Method};
 use routes::router;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use state::AppState;
@@ -32,21 +32,16 @@ async fn main() -> Result<()> {
         .context("failed to connect to PostgreSQL")?;
     sqlx::query("SELECT 1").execute(&pool).await?;
 
-    let supabase_url = env::var("SUPABASE_URL").context("SUPABASE_URL must be set")?;
-    let auth = auth::AuthVerifier::from_supabase_url(&supabase_url)
-        .await
-        .context("failed to load Supabase JWT signing keys")?;
-
     let allowed_origin = env::var("CORS_ALLOWED_ORIGIN")
         .unwrap_or_else(|_| "http://localhost:3000".to_owned())
         .parse::<HeaderValue>()
         .context("CORS_ALLOWED_ORIGIN must be a valid origin")?;
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::exact(allowed_origin))
-        .allow_methods([Method::GET, Method::POST])
-        .allow_headers([AUTHORIZATION, CONTENT_TYPE]);
+        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE, Method::OPTIONS])
+        .allow_headers([CONTENT_TYPE]);
 
-    let app = router(AppState { db: pool, auth })
+    let app = router(AppState { db: pool })
         .layer(cors)
         .layer(TraceLayer::new_for_http());
 
@@ -54,7 +49,7 @@ async fn main() -> Result<()> {
     let port = env::var("API_PORT").unwrap_or_else(|_| "8080".to_owned());
     let address = format!("{host}:{port}");
     let listener = tokio::net::TcpListener::bind(&address).await?;
-    tracing::info!(%address, "ATLAS API listening");
+    tracing::warn!(%address, "ATLAS API listening WITHOUT AUTHENTICATION — local development only");
     axum::serve(listener, app).await?;
     Ok(())
 }
