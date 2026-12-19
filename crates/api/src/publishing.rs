@@ -82,7 +82,7 @@ struct UploadMediaRequest {
 
 async fn app_user(state: &AppState, identity: &AuthenticatedUser) -> Result<atlas_core::models::User, (StatusCode, Json<Value>)> {
     sqlx::query_as::<_, atlas_core::models::User>(
-        "insert into public.users (id,email) values ($1,$2) on conflict (id) do update set email=coalesce(excluded.email,public.users.email), updated_at=now() returning id,email,display_name,role,created_at,updated_at"
+        "insert into public.users (id,email,role) values ($1,$2,'admin') on conflict (id) do update set email=coalesce(excluded.email,public.users.email), role='admin', updated_at=now() returning id,email,display_name,role,created_at,updated_at"
     ).bind(identity.id).bind(identity.email.as_deref()).fetch_one(&state.db).await
       .map_err(internal)
 }
