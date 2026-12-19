@@ -62,7 +62,7 @@ async fn discover_once(pool: &PgPool) -> Result<()> {
     ];
     let mut inserted = 0usize;
     for (region, geography) in searches {
-        let query = format!("{geography} (technology OR "artificial intelligence" OR startup OR fintech OR cybersecurity OR software OR semiconductor OR robotics)");
+        let query = format!(r#"{geography} (technology OR "artificial intelligence" OR startup OR fintech OR cybersecurity OR software OR semiconductor OR robotics)"#);
         let response = client.get(GDELT_URL)
             .query(&[("query", query.as_str()), ("mode", "ArtList"), ("format", "json"),
                      ("maxrecords", "75"), ("sort", "DateDesc"), ("timespan", "24h")])
