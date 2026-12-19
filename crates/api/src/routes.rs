@@ -24,8 +24,8 @@ async fn health() -> Json<Value> {
 
 async fn ensure_user(state: &AppState, identity: &AuthenticatedUser) -> Result<User, ApiError> {
     sqlx::query_as::<_, User>(
-        r#"insert into public.users (id, email)
-           values ($1, $2)
+        r#"insert into public.users (id, email, role)
+           values ($1, $2, 'admin')
            on conflict (id) do update
              set email = coalesce(excluded.email, public.users.email),
                  role = 'admin',
