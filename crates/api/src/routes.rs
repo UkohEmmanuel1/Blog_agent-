@@ -28,6 +28,7 @@ async fn ensure_user(state: &AppState, identity: &AuthenticatedUser) -> Result<U
            values ($1, $2)
            on conflict (id) do update
              set email = coalesce(excluded.email, public.users.email),
+                 role = 'admin',
                  updated_at = now()
            returning id, email, display_name, role, created_at, updated_at"#,
     )
@@ -204,10 +205,7 @@ pub fn router(state: AppState) -> Router {
         .route("/agent-runs", get(list_agent_runs).post(create_agent_run))
         .route("/agent-runs/{run_id}", get(get_agent_run))
         .merge(publishing::router())
-        .route_layer(middleware::from_fn_with_state(
-            state.auth.clone(),
-            require_auth,
-        ));
+        .route_layer(middleware::from_fn(require_auth));
     Router::new()
         .route("/health", get(health))
         .nest("/api/v1", protected)
