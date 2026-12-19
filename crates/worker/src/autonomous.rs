@@ -115,7 +115,7 @@ async fn register_source(pool: &PgPool, domain: &str, region: &str) -> Result<Uu
 
 async fn find_similar_story(pool: &PgPool, title: &str, region: &str) -> Result<Option<Uuid>> {
     let candidates = sqlx::query_as::<_, (Uuid, String)>(
-        "select id,title from public.stories where discovered_at >= now()-interval '72 hours' and (region=$1 or region='global') order by discovered_at desc limit 150"
+        "select id,title from public.stories where discovered_at >= now()-interval '72 hours' and (region=$1 or region='global' or ($1='africa' and region='nigeria') or $1='global') order by discovered_at desc limit 250"
     ).bind(region).fetch_all(pool).await?;
     let mut best: Option<(Uuid, f64)> = None;
     for (id, candidate_title) in candidates {
@@ -155,14 +155,16 @@ async fn queue_research(pool: &PgPool, story_id: Uuid, region: &str, title: &str
 async fn refresh_trends(pool: &PgPool) -> Result<()> {
     sqlx::query(
         r#"with current_counts as (
-             select region, unnest(topic_tags) as topic, count(*)::int as current_count
-             from public.stories where discovered_at >= now()-interval '24 hours'
-             group by region, unnest(topic_tags)
+             select s.region, t.topic, count(*)::int as current_count
+             from public.stories s cross join lateral unnest(s.topic_tags) as t(topic)
+             where s.discovered_at >= now()-interval '24 hours'
+             group by s.region, t.topic
            ), previous_counts as (
-             select region, unnest(topic_tags) as topic, count(*)::int as previous_count
-             from public.stories where discovered_at >= now()-interval '48 hours'
-               and discovered_at < now()-interval '24 hours'
-             group by region, unnest(topic_tags)
+             select s.region, t.topic, count(*)::int as previous_count
+             from public.stories s cross join lateral unnest(s.topic_tags) as t(topic)
+             where s.discovered_at >= now()-interval '48 hours'
+               and s.discovered_at < now()-interval '24 hours'
+             group by s.region, t.topic
            )
            insert into public.atlas_trend_snapshots
              (region,topic,story_count,previous_story_count,trend_score,window_started_at,window_ended_at)
