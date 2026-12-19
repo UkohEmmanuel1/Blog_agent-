@@ -10,6 +10,8 @@ create table if not exists public.story_sources (
     discovered_at timestamptz not null default now(),
     metadata jsonb not null default '{}'::jsonb
 );
+alter table public.story_sources add column if not exists region text not null default 'global' check (region in ('nigeria','africa','global'));
+
 create index if not exists idx_story_sources_story on public.story_sources(story_id, discovered_at desc);
 create index if not exists idx_story_sources_source on public.story_sources(source_id);
 
