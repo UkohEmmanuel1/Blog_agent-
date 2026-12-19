@@ -90,10 +90,10 @@ async fn discover_once(pool: &PgPool) -> Result<()> {
             let story_id = sqlx::query_scalar::<_, Uuid>(
                 r#"insert into public.stories
                    (source_id,external_id,canonical_url,title,published_at,region,topic_tags,importance_score,raw_payload)
-                   values ($1,$2,$2,$3,$4,$5,$6,$7,$8)
+                   values ($1,$2,$2,$3,$4,$5,$6,$7::text::numeric,$8)
                    on conflict do nothing returning id"#
             ).bind(source_id).bind(&article.url).bind(&article.title).bind(published_at)
-             .bind(region).bind(&tags).bind(score).bind(raw).fetch_optional(pool).await?;
+             .bind(region).bind(&tags).bind(score.to_string()).bind(raw).fetch_optional(pool).await?;
             if let Some(story_id) = story_id {
                 queue_research(pool, story_id, region, &article.title, score).await?;
                 inserted += 1;
