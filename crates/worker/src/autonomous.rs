@@ -1,7 +1,6 @@
 //! Autonomous technology-news discovery using the GDELT DOC 2.0 API.
 //! This module only discovers and queues candidate stories; it never marks a claim verified.
 use anyhow::{Context, Result};
-use chrono::{DateTime, NaiveDateTime, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::PgPool;
@@ -85,17 +84,16 @@ async fn discover_once(pool: &PgPool) -> Result<()> {
                  .fetch_one(pool).await.context("could not create discovery source")?,
             };
 
-            let published_at = parse_gdelt_date(&article.seendate);
             let tags = classify_topics(&article.title);
             let score = importance_score(&article.title, region);
             let raw = json!({"provider":"gdelt","domain":article.domain,"source_country":article.sourcecountry,
                              "language":article.language,"seen_date":article.seendate});
             let story_id = sqlx::query_scalar::<_, Uuid>(
                 r#"insert into public.stories
-                   (source_id,external_id,canonical_url,title,published_at,region,topic_tags,importance_score,raw_payload)
-                   values ($1,$2,$2,$3,$4,$5,$6,$7::text::numeric,$8)
+                   (source_id,external_id,canonical_url,title,region,topic_tags,importance_score,raw_payload)
+                   values ($1,$2,$2,$3,$4,$5,$6::text::numeric,$7)
                    on conflict do nothing returning id"#
-            ).bind(source_id).bind(&article.url).bind(&article.title).bind(published_at)
+            ).bind(source_id).bind(&article.url).bind(&article.title)
              .bind(region).bind(&tags).bind(score.to_string()).bind(raw).fetch_optional(pool).await?;
             if let Some(story_id) = story_id {
                 queue_research(pool, story_id, region, &article.title, score).await?;
@@ -127,11 +125,6 @@ async fn queue_research(pool: &PgPool, story_id: Uuid, region: &str, title: &str
     tx.commit().await?;
     info!(%story_id, %title, score, "new technology story discovered and queued for research");
     Ok(())
-}
-
-fn parse_gdelt_date(value: &str) -> Option<DateTime<Utc>> {
-    NaiveDateTime::parse_from_str(value, "%Y%m%dT%H%M%SZ").ok()
-        .map(|date| date.and_utc())
 }
 
 fn classify_topics(title: &str) -> Vec<String> {
@@ -175,10 +168,5 @@ mod tests {
     fn score_is_bounded() {
         let score = importance_score("Major AI startup raises billion dollar funding", "nigeria");
         assert!((0.0..=100.0).contains(&score));
-    }
-    #[test]
-    fn parses_gdelt_timestamp() {
-        assert!(parse_gdelt_date("20261219T071500Z").is_some());
-        assert!(parse_gdelt_date("invalid").is_none());
     }
 }
