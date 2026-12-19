@@ -10,6 +10,7 @@ apalis.workspace = true
 apalis-redis.workspace = true
 atlas-agents = { path = "../agents" }
 atlas-core = { path = "../core" }
+chrono.workspace = true
 dotenvy.workspace = true
 reqwest.workspace = true
 serde_json.workspace = true
