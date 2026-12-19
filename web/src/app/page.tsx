@@ -3,11 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity, ArrowUpRight, BookOpen, Check, Command, FileText, Globe2,
-  ImagePlus, Instagram, Layers3, LogOut, Menu, Plus, Radio, RefreshCw,
+  ImagePlus, Instagram, Layers3, Menu, Plus, Radio, RefreshCw,
   Search, Send, ShieldCheck, Sparkles, WandSparkles, X, Zap
 } from "lucide-react";
-import { useAuth } from "@/components/auth-provider";
-import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { api, jsonBody } from "@/lib/api";
 import type { AgentRun, Approval, Article, SocialAccount, SocialPost, Story, UserProfile } from "@/lib/types";
 
@@ -25,7 +23,7 @@ function Modal({title,onClose,children}:{title:string;onClose:()=>void;children:
 function Stat({label,value,note,icon:Icon}:{label:string;value:string|number;note:string;icon:typeof Layers3}){return <div className="panel p-5"><div className="flex items-center justify-between"><span className="text-sm muted">{label}</span><span className="rounded-xl bg-[#1c2938] p-2 text-lime-300"><Icon size={17}/></span></div><div className="mt-4 text-3xl font-semibold tracking-tight">{value}</div><div className="mt-2 text-xs muted">{note}</div></div>}
 
 export default function Home(){
- const {session,loading:authLoading,signOut}=useAuth();
+
  const [section,setSection]=useState<Section>("overview"),[profile,setProfile]=useState<UserProfile|null>(null);
  const [stories,setStories]=useState<Story[]>([]),[articles,setArticles]=useState<Article[]>([]),[runs,setRuns]=useState<AgentRun[]>([]);
  const [approvals,setApprovals]=useState<Approval[]>([]),[accounts,setAccounts]=useState<SocialAccount[]>([]),[posts,setPosts]=useState<SocialPost[]>([]);
@@ -88,7 +86,7 @@ export default function Home(){
   <aside className={(mobileNav?"translate-x-0":"-translate-x-full")+" fixed inset-y-0 left-0 z-40 flex w-[260px] flex-col border-r border-line bg-[#0c121d] transition-transform lg:translate-x-0"}>
    <div className="flex h-[76px] items-center gap-3 border-b border-line px-6"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-lime-300 text-slate-950"><Command size={19}/></div><div><p className="font-bold tracking-[.22em]">ATLAS</p><p className="text-[9px] uppercase tracking-[.2em] text-slate-500">Editorial OS</p></div><button onClick={()=>setMobileNav(false)} className="ml-auto text-slate-400 lg:hidden"><X size={18}/></button></div>
    <div className="px-4 pt-6"><p className="eyebrow px-3">Workspace</p><nav className="mt-3 space-y-1">{navigation.map(item=>{const Icon=item.icon;return <button key={item.id} onClick={()=>{setSection(item.id);setMobileNav(false)}} className={"flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] transition "+(section===item.id?"bg-[#1c2938] font-semibold text-lime-200":"text-slate-400 hover:bg-[#141e2c] hover:text-white")}><Icon size={17}/>{item.label}{item.id==="approvals"&&approvals.length>0&&<span className="ml-auto rounded-full bg-lime-300 px-2 py-0.5 text-[10px] font-bold text-slate-950">{approvals.length}</span>}</button>})}</nav></div>
-   <div className="mt-auto p-4"><div className="rounded-2xl border border-[#263448] bg-[#121c2a] p-4"><div className="flex items-center gap-2 text-lime-300"><Zap size={15}/><span className="text-xs font-semibold">ATLAS Intelligence</span></div><p className="mt-2 text-[11px] leading-5 text-slate-400">Research, draft and distribute from one connected workflow.</p></div><div className="mt-4 flex items-center gap-3 px-2"><div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#27364a] text-sm font-semibold text-lime-200">{(profile?.display_name||profile?.email||"A").slice(0,1).toUpperCase()}</div><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold">{profile?.display_name||profile?.email||"ATLAS user"}</p><p className="text-[10px] capitalize text-slate-500">{profile?.role||"loading role"}</p></div><button onClick={()=>void signOut()} title="Sign out" className="text-slate-500 hover:text-white"><LogOut size={16}/></button></div></div>
+   <div className="mt-auto p-4"><div className="rounded-2xl border border-[#263448] bg-[#121c2a] p-4"><div className="flex items-center gap-2 text-lime-300"><Zap size={15}/><span className="text-xs font-semibold">ATLAS Intelligence</span></div><p className="mt-2 text-[11px] leading-5 text-slate-400">Research, draft and distribute from one connected workflow.</p></div><div className="mt-4 flex items-center gap-3 px-2"><div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#27364a] text-sm font-semibold text-lime-200">{(profile?.display_name||profile?.email||"A").slice(0,1).toUpperCase()}</div><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold">{profile?.display_name||profile?.email||"ATLAS user"}</p><p className="text-[10px] capitalize text-slate-500">{profile?.role||"loading role"}</p></div><span className="rounded-md border border-amber-800/60 px-2 py-1 text-[9px] uppercase tracking-wide text-amber-300">Local mode</span></div></div>
   </aside>
   {mobileNav&&<button aria-label="Close navigation" onClick={()=>setMobileNav(false)} className="fixed inset-0 z-30 bg-black/60 lg:hidden"/>}
   <main className="min-h-screen lg:pl-[260px]">
