@@ -73,14 +73,17 @@ async fn discover_once(pool: &PgPool) -> Result<()> {
         for article in payload.articles {
             if article.url.trim().is_empty() || article.title.trim().is_empty() { continue; }
             let domain = if article.domain.trim().is_empty() { "unknown-source" } else { article.domain.trim() };
-            let source_id: Uuid = sqlx::query_scalar(
-                "insert into public.news_sources (name,source_type,url,feed_url,config) values ($1,'api',$2,null,$3) on conflict do nothing returning id"
-            ).bind(domain).bind(format!("https://{domain}"))
-             .bind(json!({"provider":"gdelt","region":region}))
-             .fetch_optional(pool).await?
-             .or(sqlx::query_scalar("select id from public.news_sources where name=$1 order by created_at limit 1")
-                 .bind(domain).fetch_optional(pool).await?)
-             .context("could not resolve discovery source")?;
+            let existing_source: Option<Uuid> = sqlx::query_scalar(
+                "select id from public.news_sources where lower(name)=lower($1) order by created_at limit 1"
+            ).bind(domain).fetch_optional(pool).await?;
+            let source_id = match existing_source {
+                Some(id) => id,
+                None => sqlx::query_scalar::<_, Uuid>(
+                    "insert into public.news_sources (name,source_type,url,config) values ($1,'api',$2,$3) returning id"
+                ).bind(domain).bind(format!("https://{domain}"))
+                 .bind(json!({"provider":"gdelt","region":region}))
+                 .fetch_one(pool).await.context("could not create discovery source")?,
+            };
 
             let published_at = parse_gdelt_date(&article.seendate);
             let tags = classify_topics(&article.title);
