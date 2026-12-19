@@ -8,6 +8,9 @@ alter table public.stories
     add column if not exists verification_status text not null default 'unverified'
         check (verification_status in ('unverified','developing','corroborated','disputed','false'));
 
+create unique index if not exists idx_news_sources_name_unique
+    on public.news_sources (lower(name));
+
 create unique index if not exists idx_stories_canonical_url_unique
     on public.stories (canonical_url)
     where canonical_url is not null and canonical_url <> '';
