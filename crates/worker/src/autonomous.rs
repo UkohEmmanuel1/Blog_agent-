@@ -88,9 +88,9 @@ async fn discover_once(pool: &PgPool) -> Result<()> {
                 }
             };
             let stored = sqlx::query(
-                "insert into public.story_sources (story_id,source_id,normalized_url,original_url,title,metadata) values ($1,$2,$3,$4,$5,$6) on conflict (normalized_url) do nothing"
+                "insert into public.story_sources (story_id,source_id,normalized_url,original_url,title,metadata,region) values ($1,$2,$3,$4,$5,$6,$7) on conflict (normalized_url) do nothing"
             ).bind(story_id).bind(source_id).bind(&normalized_url).bind(&article.url)
-             .bind(&article.title).bind(&raw).execute(pool).await?;
+             .bind(&article.title).bind(&raw).bind(region).execute(pool).await?;
             if stored.rows_affected() > 0 && !story_has_research(pool, story_id).await? {
                 queue_research(pool, story_id, region, &article.title, score).await?;
             }
@@ -155,16 +155,20 @@ async fn queue_research(pool: &PgPool, story_id: Uuid, region: &str, title: &str
 async fn refresh_trends(pool: &PgPool) -> Result<()> {
     sqlx::query(
         r#"with current_counts as (
-             select s.region, t.topic, count(*)::int as current_count
-             from public.stories s cross join lateral unnest(s.topic_tags) as t(topic)
-             where s.discovered_at >= now()-interval '24 hours'
-             group by s.region, t.topic
+             select ss.region, t.topic, count(distinct ss.story_id)::int as current_count
+             from public.story_sources ss
+             join public.stories s on s.id=ss.story_id
+             cross join lateral unnest(s.topic_tags) as t(topic)
+             where ss.discovered_at >= now()-interval '24 hours'
+             group by ss.region, t.topic
            ), previous_counts as (
-             select s.region, t.topic, count(*)::int as previous_count
-             from public.stories s cross join lateral unnest(s.topic_tags) as t(topic)
-             where s.discovered_at >= now()-interval '48 hours'
-               and s.discovered_at < now()-interval '24 hours'
-             group by s.region, t.topic
+             select ss.region, t.topic, count(distinct ss.story_id)::int as previous_count
+             from public.story_sources ss
+             join public.stories s on s.id=ss.story_id
+             cross join lateral unnest(s.topic_tags) as t(topic)
+             where ss.discovered_at >= now()-interval '48 hours'
+               and ss.discovered_at < now()-interval '24 hours'
+             group by ss.region, t.topic
            )
            insert into public.atlas_trend_snapshots
              (region,topic,story_count,previous_story_count,trend_score,window_started_at,window_ended_at)
