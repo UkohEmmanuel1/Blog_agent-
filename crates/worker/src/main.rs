@@ -1,3 +1,5 @@
+mod autonomous;
+
 use anyhow::{Context, Result};
 use apalis::prelude::*;
 use apalis_redis::{connect, RedisStorage};
@@ -28,6 +30,10 @@ async fn main() -> Result<()> {
         .await
         .context("failed to connect to PostgreSQL")?;
     sqlx::query("SELECT 1").execute(&pool).await?;
+
+    // Autonomous discovery runs independently of the queue consumer.
+    let discovery_pool = pool.clone();
+    tokio::spawn(async move { autonomous::run_forever(discovery_pool).await; });
 
     let redis_url = env::var("REDIS_URL").context("REDIS_URL must be set")?;
     let connection = connect(redis_url).await.context("failed to connect to Redis")?;
